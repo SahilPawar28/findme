@@ -948,6 +948,55 @@ img {
     opacity: 1;
   }
 }
+.card-yes {
+  position: absolute;
+  left: 8px;
+  bottom: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 11px 6px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--green);
+  color: #062312;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.6);
+  transition: transform 0.15s;
+}
+.card-yes svg {
+  width: 14px;
+  height: 14px;
+}
+.card-yes:hover {
+  transform: scale(1.06);
+}
+.btn.yes {
+  background: var(--green);
+  border-color: var(--green);
+  color: #062312;
+}
+.btn.yes:hover {
+  filter: brightness(1.08);
+}
+.banner.learn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-color: rgba(61, 220, 132, 0.35);
+  background: rgba(61, 220, 132, 0.08);
+}
+.banner.learn svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  color: var(--green);
+}
 .ghost-card {
   cursor: default;
 }

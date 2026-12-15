@@ -44,6 +44,9 @@ The key ends up in the browser, so in Google Cloud Console restrict it to
    - distance ≤ 0.45: **✓ You**
    - distance ≤ 0.50: **Maybe**
    - "Loose" mode shows up to 0.55
+   - **Yes, that's me** on a Maybe photo makes it a sure match and adds that face to the person's
+     references (saved with the face, up to 24). The next scan then also finds photos with the same
+     look, such as a beard or glasses that weren't in the selfies.
 4. **Download**: the original files are zipped in the browser (`src/lib/zip.js`).
    On phones, **Save to Photos** fetches the originals and opens the share sheet
    ("Save Images" on iPhone, "Save to Photos/Gallery" on Android). It takes two taps because

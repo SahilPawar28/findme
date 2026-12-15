@@ -3,6 +3,7 @@ import FaceCapture, { MIN_SHOTS, SHOTS } from './FaceCapture.jsx'
 import { ArrowLeft, ArrowRight, Close } from './Icons.jsx'
 
 const SAVE_KEY = 'findme.people.v2'
+const MAX_LEARNED = 24 // faces confirmed with "Yes, that's me", per person
 const OLD_KEY = 'findme.face.v1' // single-person format from before groups
 export const PERSON_COLORS = ['#38b6ff', '#ffb547', '#ff6fa8', '#a48bff', '#3ddc84', '#ff8a3d', '#f5e663', '#2bd4cf']
 
@@ -11,6 +12,20 @@ const pad = (shots) => [...shots, ...Array(SHOTS).fill(null)].slice(0, SHOTS)
 const count = (p) => p.shots.filter(Boolean).length
 const newPerson = (i) => ({ id: uid(), name: i === 0 ? 'Me' : '', shots: Array(SHOTS).fill(null) })
 const displayName = (p, i) => p.name.trim() || (i === 0 ? 'Me' : `Person ${i + 1}`)
+
+/** Remember a face the user confirmed in the results, so later scans recognise them better. Only for saved people. */
+export function saveLearned(personId, descriptor) {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY))
+    const p = Array.isArray(s) && s.find((x) => x.id === personId)
+    if (!p) return false
+    p.learned = [...(p.learned || []), Array.from(descriptor)].slice(-MAX_LEARNED)
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s))
+    return true
+  } catch {
+    return false
+  }
+}
 
 function loadSaved() {
   try {
@@ -51,6 +66,7 @@ export default function PeopleStep({ modelsReady, onBack, onDone }) {
           id: p.id,
           name: displayName(p, i),
           shots: p.shots.filter(Boolean).map(({ descriptor, thumb, mirror }) => ({ descriptor, thumb, mirror })),
+          learned: p.learned || [],
         }))
         localStorage.setItem(SAVE_KEY, JSON.stringify(slim))
         localStorage.removeItem(OLD_KEY)
@@ -70,7 +86,7 @@ export default function PeopleStep({ modelsReady, onBack, onDone }) {
           color: PERSON_COLORS[i % PERSON_COLORS.length],
           thumb: first.thumb,
           mirror: first.mirror,
-          refs: p.shots.filter(Boolean).map((s) => s.descriptor),
+          refs: [...p.shots.filter(Boolean).map((s) => s.descriptor), ...(p.learned || []).map((d) => new Float32Array(d))],
         }
       }),
     )
@@ -147,6 +163,7 @@ export default function PeopleStep({ modelsReady, onBack, onDone }) {
                 <strong>{displayName(p, i)}</strong>
                 <span className={`small ${count(p) >= MIN_SHOTS ? 'muted' : 'warn'}`}>
                   {count(p) >= MIN_SHOTS ? `${count(p)} photos` : `needs ${MIN_SHOTS - count(p)} more`}
+                  {p.learned?.length > 0 && ` · +${p.learned.length} learned`}
                 </span>
               </button>
               <button className="person-x" onClick={() => remove(i)} title={`Remove ${displayName(p, i)}`}>

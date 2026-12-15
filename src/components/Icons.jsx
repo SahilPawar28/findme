@@ -49,6 +49,11 @@ export const Camera = () => (
     <circle cx="12" cy="13.5" r="3.5" />
   </svg>
 )
+export const Check = () => (
+  <svg {...base} strokeWidth="2.6">
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+)
 export const Images = () => (
   <svg {...base}>
     <rect x="3" y="5" width="15" height="13" rx="2" />

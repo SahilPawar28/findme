@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { runScan } from '../lib/scan.js'
 import { MAYBE, SURE } from '../lib/faces.js'
 import { driveViewUrl, fetchOriginal } from '../lib/drive.js'
+import { saveLearned } from './PeopleStep.jsx'
 import { canShareToPhotos, prepareForPhotos, saveOne, shareFiles, whyFailed, zipOriginals } from '../lib/zip.js'
-import { ArrowLeft, ArrowRight, Camera, Close, Download, ExternalLink, Images, Refresh, Spinner, Stop } from './Icons.jsx'
+import { ArrowLeft, ArrowRight, Camera, Check, Close, Download, ExternalLink, Images, Refresh, Spinner, Stop } from './Icons.jsx'
 
 const LEVELS = [
   { label: 'Strict', value: SURE, tip: 'Only clear matches' },
@@ -52,6 +53,9 @@ export default function FindStep({ folder, people, onRetakeFace, onNewFolder }) 
   const [phone, setPhone] = useState(null) // {done,total} while fetching | {files} ready to save
   const phoneAbort = useRef(null)
   const swipe = useRef(null)
+  // faces confirmed with "Yes, that's me": used as extra references on the next scan
+  const learnedRef = useRef({})
+  const [learned, setLearned] = useState({ count: 0, saved: true, since: 0 })
   const abortRef = useRef(null)
   const zipAbort = useRef(null)
   const startedAt = useRef(0)
@@ -64,11 +68,12 @@ export default function FindStep({ folder, people, onRetakeFace, onNewFolder }) 
     setMatches([])
     setRemoved(new Set())
     setPhase('scanning')
+    setLearned((l) => ({ ...l, since: 0 }))
     setProgress({ done: 0, total: folder.files.length, failed: 0, faces: 0 })
     startedAt.current = performance.now()
     runScan({
       files: folder.files,
-      people,
+      people: people.map((p) => ({ ...p, refs: [...p.refs, ...(learnedRef.current[p.id] || [])] })),
       deep,
       signal: ac.signal,
       onMatch: (m) => {
@@ -110,6 +115,22 @@ export default function FindStep({ folder, people, onRetakeFace, onNewFolder }) 
   const pct = progress.total ? (progress.done / progress.total) * 100 : 0
 
   const hide = useCallback((id) => setRemoved((s) => new Set(s).add(id)), [])
+
+  // "Yes, that's me": make it a sure match and learn this look (beard, glasses, angle) for later scans
+  function confirm(m, personId) {
+    const face = m.people[personId]
+    if (!face || face.confirmed) return
+    setMatches((list) =>
+      list.map((x) =>
+        x.file.id === m.file.id ? { ...x, people: { ...x.people, [personId]: { ...face, distance: 0, confirmed: true } } } : x,
+      ),
+    )
+    if (face.descriptor) {
+      ;(learnedRef.current[personId] ||= []).push(face.descriptor)
+      const saved = saveLearned(personId, face.descriptor)
+      setLearned((l) => ({ count: l.count + 1, saved: l.saved && saved, since: l.since + 1 }))
+    }
+  }
   const toggle = (id) =>
     setSel((s) => {
       const n = new Set(s)
@@ -356,6 +377,17 @@ export default function FindStep({ folder, people, onRetakeFace, onNewFolder }) 
         </div>
       )}
       {zip?.error && <div className="banner error">{zip.error}</div>}
+      {learned.since > 0 && !scanning && (
+        <div className="banner learn">
+          <span>
+            <Check /> Learned from {plural(learned.since, 'photo')} you confirmed.
+            {learned.saved ? ' Saved with your face for next time.' : ''} Scan again to find more photos like {learned.since > 1 ? 'them' : 'it'}.
+          </span>
+          <button className="btn primary sm" onClick={() => setRun((n) => n + 1)}>
+            <Refresh /> Scan again
+          </button>
+        </div>
+      )}
 
       {visible.length > 0 ? (
         <div className="grid">
@@ -374,7 +406,20 @@ export default function FindStep({ folder, people, onRetakeFace, onNewFolder }) 
                 />
                 {solo ? (
                   <span className={`badge ${allSure ? 'sure' : 'maybe'}`}>{allSure ? '✓ You' : 'Maybe'}</span>
-                ) : (
+                ) : null}
+                {solo && !allSure && (
+                  <button
+                    className="card-yes"
+                    title="Yes, that's me"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      confirm(m, m.who[0])
+                    }}
+                  >
+                    <Check /> Me
+                  </button>
+                )}
+                {!solo && (
                   <span className="avatar-stack">
                     {m.who.map((id) => (
                       <Avatar key={id} person={byId[id]} maybe={m.people[id].distance > SURE} />
@@ -498,14 +543,23 @@ export default function FindStep({ folder, people, onRetakeFace, onNewFolder }) 
                 <span className="muted small">
                   {current.file.path && `${current.file.path.replace(/\/$/, '')} · `}
                   {solo
-                    ? current.people[current.who[0]].distance <= SURE
-                      ? 'Strong match'
-                      : 'Possible match'
+                    ? current.people[current.who[0]].confirmed
+                      ? 'Confirmed by you'
+                      : current.people[current.who[0]].distance <= SURE
+                        ? 'Strong match'
+                        : 'Possible match. Is it you?'
                     : current.who.map((id) => `${byId[id].name}${current.people[id].distance <= SURE ? '' : ' (maybe)'}`).join(', ')}{' '}
                   · {open + 1} of {visible.length}
                 </span>
               </div>
               <div className="row gap">
+                {current.who
+                  .filter((id) => current.people[id].distance > SURE)
+                  .map((id) => (
+                    <button key={id} className="btn yes sm" onClick={() => confirm(current, id)}>
+                      <Check /> {solo ? "Yes, that's me" : `Yes, that's ${byId[id].name}`}
+                    </button>
+                  ))}
                 <button className="btn ghost sm" onClick={() => hide(current.file.id)}>
                   {solo ? 'Not me' : 'Hide'}
                 </button>

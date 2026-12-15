@@ -46,7 +46,7 @@ function viewCopy(canvas) {
 /**
  * Scan every file for the people's faces.
  * people: [{id, refs}]
- * onMatch({file, people: {[id]: {distance, box}}, w, h, url}) for each photo with at least one of them
+ * onMatch({file, people: {[id]: {distance, box, descriptor}}, w, h, url}) for each photo with at least one of them
  *   (box, w and h are in the same pixel space)
  * onProgress({done, total, failed, faces})
  */
@@ -83,7 +83,7 @@ export async function runScan({ files, people, deep, signal, onMatch, onProgress
               who = p.id
             }
           }
-          if (who && d <= KEEP && (!found[who] || d < found[who].distance)) found[who] = { distance: d, box: f.box }
+          if (who && d <= KEEP && (!found[who] || d < found[who].distance)) found[who] = { distance: d, box: f.box, descriptor: f.descriptor }
         }
         if (Object.keys(found).length && !signal.aborted) {
           const url = await viewCopy(canvas)
